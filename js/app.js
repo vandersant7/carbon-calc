@@ -64,12 +64,16 @@ function handleFormSubmit(e) {
     const originInput = document.getElementById('origin');
     const destinationInput = document.getElementById('destination');
     const distanceInput = document.getElementById('distance');
+    const occupantsInput = document.getElementById('car-occupants');
     const transportRadios = document.querySelectorAll('input[name="transport"]:checked');
 
     // Coleta valores com trim de espaços em branco
     const origin = originInput.value.trim();
     const destination = destinationInput.value.trim();
     const distance = parseFloat(distanceInput.value);
+    const occupants = occupantsInput
+      ? parseInt(occupantsInput.value, 10)
+      : CONFIG.CAR_OCCUPANTS.default;
     const transportMode = transportRadios.length > 0 ? transportRadios[0].value : null;
 
     // ========================================
@@ -90,17 +94,28 @@ function handleFormSubmit(e) {
       return;
     }
 
-    // Valida se distância está preenchida
-    if (!distance || isNaN(distance)) {
-      alert('⚠️ Por favor, insira uma distância válida em quilômetros.');
+    // Origem e destino não podem ser a mesma cidade
+    if (RoutesDB.isSameCity(origin, destination)) {
+      alert('⚠️ Origem e destino são a mesma cidade. Escolha cidades diferentes.');
+      destinationInput.focus();
+      return;
+    }
+
+    // Valida a distância na faixa plausível declarada
+    try {
+      Calculator.validateDistance(distance);
+    } catch (validationError) {
+      alert('⚠️ ' + validationError.message);
       distanceInput.focus();
       return;
     }
 
-    // Valida se distância é maior que zero
-    if (distance <= 0) {
-      alert('⚠️ A distância deve ser maior que 0 km.');
-      distanceInput.focus();
+    // Valida os ocupantes do carro (comparação por pessoa)
+    try {
+      Calculator.validateOccupants(occupants);
+    } catch (validationError) {
+      alert('⚠️ ' + validationError.message);
+      if (occupantsInput) occupantsInput.focus();
       return;
     }
 
@@ -134,6 +149,7 @@ function handleFormSubmit(e) {
         destination,
         distance,
         transportMode,
+        occupants,
         submitButton
       );
     }, 1500);
@@ -159,9 +175,10 @@ function handleFormSubmit(e) {
  * @param {string} destination - Cidade de destino
  * @param {number} distance - Distância em km
  * @param {string} transportMode - Modo de transporte selecionado
+ * @param {number} occupants - Ocupantes do carro (comparação por pessoa)
  * @param {HTMLElement} submitButton - Elemento do botão de envio
  */
-function processCalculation(origin, destination, distance, transportMode, submitButton) {
+function processCalculation(origin, destination, distance, transportMode, occupants, submitButton) {
   try {
     console.log('⚙️ Processando cálculos...');
 
@@ -169,20 +186,25 @@ function processCalculation(origin, destination, distance, transportMode, submit
     // CÁLCULOS PRINCIPAIS
     // ========================================
 
-    // Calcula emissão para o modo selecionado
-    const selectedEmission = Calculator.calculateEmission(distance, transportMode);
+    // Calcula emissão para o modo selecionado, na base do fator
+    const selectedEmission = Calculator.calculateEmission(distance, transportMode, occupants);
     console.log(`Emissão ${transportMode}: ${selectedEmission} kg CO2`);
 
-    // Calcula emissão do carro como baseline
-    const carEmission = Calculator.calculateEmission(distance, 'car');
-    console.log(`Emissão carro (baseline): ${carEmission} kg CO2`);
+    // Baseline coerente com a base do modo: passageiros comparam com o
+    // carro por pessoa (ocupantes declarados); carga compara veículo a
+    // veículo, sem misturar bases.
+    const isCargo = CONFIG.EMISSION_FACTORS[transportMode].basis === 'carga';
+    const carBaseline = isCargo
+      ? Calculator.calculateCarVehicleEmission(distance)
+      : Calculator.calculateEmission(distance, 'car', occupants);
+    console.log(`Emissão carro (baseline): ${carBaseline} kg CO2`);
 
-    // Calcula economia comparado ao carro
-    const savings = Calculator.calculateSavings(selectedEmission, carEmission);
-    console.log(`Economia: ${savings.savedKg} kg (${savings.percentage}%)`);
+    // Calcula economia (ou emissão a mais) comparado ao carro
+    const savings = Calculator.calculateSavings(selectedEmission, carBaseline);
+    console.log(`Comparação: ${savings.relation} ${savings.differenceKg} kg (${savings.percentage}%)`);
 
     // Calcula emissões para todos os modos
-    const allModes = Calculator.calculateAllModes(distance);
+    const allModes = Calculator.calculateAllModes(distance, occupants);
     console.log('Comparação de modos:', allModes);
 
     // Calcula créditos de carbono necessários
@@ -191,11 +213,21 @@ function processCalculation(origin, destination, distance, transportMode, submit
 
     // Estima preço dos créditos
     const creditPrice = Calculator.estimateCreditPrice(credits);
-    console.log(`Preço estimado: R$ ${creditPrice.average}`);
+    console.log(`Faixa ilustrativa de preço: R$ ${creditPrice.min} a R$ ${creditPrice.max}`);
 
     // ========================================
     // PREPARAR DADOS PARA RENDERIZAÇÃO
     // ========================================
+
+    // Rótulos de base: o resultado declara se é por pessoa ou por veículo
+    const basisLabel = isCargo
+      ? 'por veículo (carga)'
+      : (transportMode === 'car'
+          ? `por pessoa (carro com ${occupants} ocupante${occupants > 1 ? 's' : ''})`
+          : 'por pessoa');
+    const savingsBasisLabel = isCargo
+      ? 'comparado ao carro por veículo'
+      : `comparado ao carro por pessoa (${occupants} ocupante${occupants > 1 ? 's' : ''})`;
 
     // Objeto para resultados principais
     const resultsData = {
@@ -204,7 +236,9 @@ function processCalculation(origin, destination, distance, transportMode, submit
       distance: distance,
       emission: selectedEmission,
       mode: transportMode,
-      savings: savings
+      savings: savings,
+      basisLabel: basisLabel,
+      savingsBasisLabel: savingsBasisLabel
     };
 
     // Objeto para comparação de modos

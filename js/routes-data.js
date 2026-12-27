@@ -1,13 +1,20 @@
 /**
- * RoutesDB - Database de Rotas Brasileiras
- * 
- * Contém um conjunto de rotas populares entre cidades brasileiras
- * com distâncias reais em quilômetros.
- * 
+ * RoutesDB - Rotas de exemplo entre cidades brasileiras
+ *
+ * As distâncias são exemplos rodoviários aproximados, sem fonte por rota:
+ * servem para preencher o campo automaticamente e podem ser substituídas
+ * pela distância real no modo manual. Na auditoria de 27/12/2026 foram
+ * removidas as rotas sem ligação rodoviária direta exibidas como se
+ * tivessem (Belém-Manaus e Manaus-Brasília, cujas distâncias eram de
+ * linha reta, não de estrada).
+ *
  * Estrutura:
  * - routes: Array de objetos com origin, destination e distanceKm
  * - getAllCities(): Retorna array único e ordenado de todas as cidades
- * - findDistance(): Busca a distância entre duas cidades em qualquer direção
+ * - findDistance(): Busca a distância entre duas cidades em qualquer
+ *   direção, sem diferenciar acentos ou caixa
+ * - isSameCity(): Diz se origem e destino são a mesma cidade
+ * - normalizeCity(): Normalização usada nas comparações
  */
 
 const RoutesDB = {
@@ -38,9 +45,7 @@ const RoutesDB = {
     { origin: "Salvador, BA", destination: "Brasília, DF", distanceKm: 1645 },
     { origin: "Recife, PE", destination: "Salvador, BA", distanceKm: 840 },
     { origin: "Fortaleza, CE", destination: "Recife, PE", distanceKm: 785 },
-    { origin: "Manaus, AM", destination: "Brasília, DF", distanceKm: 2487 },
     { origin: "Belém, PA", destination: "Brasília, DF", distanceKm: 2055 },
-    { origin: "Belém, PA", destination: "Manaus, AM", distanceKm: 1617 },
 
     // Rotas Sul
     { origin: "Curitiba, PR", destination: "São Paulo, SP", distanceKm: 408 },
@@ -85,40 +90,90 @@ const RoutesDB = {
   },
 
   /**
-   * Busca a distância entre duas cidades
-   * Realiza busca em ambas as direções (A->B e B->A)
-   * Normaliza a entrada: remove espaços em branco e converte para minúsculas
-   * 
+   * Normaliza um nome de cidade para comparação: remove acentos,
+   * converte para minúsculas, apara e colapsa espaços e padroniza a
+   * vírgula antes da UF. "Sao Paulo,SP" e "São Paulo, SP" viram a
+   * mesma chave.
+   *
+   * @param {string} city - Nome digitado ou cadastrado
+   * @returns {string} Chave normalizada
+   */
+  normalizeCity: function(city) {
+    return String(city == null ? '' : city)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s*,\s*/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
+
+  /**
+   * Nome da cidade sem a UF ("sao paulo, sp" -> "sao paulo").
+   */
+  cityNameOnly: function(normalizedCity) {
+    return normalizedCity.replace(/, [a-z]{2}$/, '');
+  },
+
+  /**
+   * Diz se origem e destino são a mesma cidade, com ou sem UF e sem
+   * diferenciar acentos ou caixa.
+   *
+   * @param {string} origin - Cidade de origem
+   * @param {string} destination - Cidade de destino
+   * @returns {boolean}
+   */
+  isSameCity: function(origin, destination) {
+    const a = this.normalizeCity(origin);
+    const b = this.normalizeCity(destination);
+    if (!a || !b) {
+      return false;
+    }
+    return a === b || this.cityNameOnly(a) === this.cityNameOnly(b);
+  },
+
+  /**
+   * Busca a distância aproximada entre duas cidades, em qualquer
+   * direção, sem diferenciar acentos ou caixa. Aceita o nome sem a UF
+   * quando ele identifica uma única rota.
+   *
    * @param {string} origin - Cidade de origem
    * @param {string} destination - Cidade de destino
    * @returns {number|null} Distância em km se encontrada, null caso contrário
    */
   findDistance: function(origin, destination) {
-    // Normaliza as entradas: trim e lowercase para comparação
-    const normalizedOrigin = origin.trim().toLowerCase();
-    const normalizedDestination = destination.trim().toLowerCase();
-
-    // Busca na direção origem -> destino
-    const forwardRoute = this.routes.find(route => {
-      return route.origin.toLowerCase() === normalizedOrigin &&
-             route.destination.toLowerCase() === normalizedDestination;
-    });
-
-    if (forwardRoute) {
-      return forwardRoute.distanceKm;
+    const wantedOrigin = this.normalizeCity(origin);
+    const wantedDestination = this.normalizeCity(destination);
+    if (!wantedOrigin || !wantedDestination || wantedOrigin === wantedDestination) {
+      return null;
     }
 
-    // Busca na direção inversa destino -> origem
-    const reverseRoute = this.routes.find(route => {
-      return route.origin.toLowerCase() === normalizedDestination &&
-             route.destination.toLowerCase() === normalizedOrigin;
-    });
+    const matches = (route, a, b) => {
+      const routeOrigin = this.normalizeCity(route.origin);
+      const routeDestination = this.normalizeCity(route.destination);
+      return (routeOrigin === a && routeDestination === b) ||
+             (routeOrigin === b && routeDestination === a);
+    };
 
-    if (reverseRoute) {
-      return reverseRoute.distanceKm;
+    const exact = this.routes.find(route => matches(route, wantedOrigin, wantedDestination));
+    if (exact) {
+      return exact.distanceKm;
     }
 
-    // Retorna null se nenhuma rota for encontrada
-    return null;
+    // Sem UF: só aceita se o par de nomes identificar uma única rota.
+    const nameOrigin = this.cityNameOnly(wantedOrigin);
+    const nameDestination = this.cityNameOnly(wantedDestination);
+    const byName = this.routes.filter(route => {
+      const routeOrigin = this.cityNameOnly(this.normalizeCity(route.origin));
+      const routeDestination = this.cityNameOnly(this.normalizeCity(route.destination));
+      return (routeOrigin === nameOrigin && routeDestination === nameDestination) ||
+             (routeOrigin === nameDestination && routeDestination === nameOrigin);
+    });
+    return byName.length === 1 ? byName[0].distanceKm : null;
   }
 };
+
+// Exportação para testes em Node (node:test); no navegador é ignorada.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = RoutesDB;
+}

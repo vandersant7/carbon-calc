@@ -52,10 +52,11 @@
                         class="calculator__input"
                         placeholder="Distância em quilômetros"
                         step="0.1"
-                        min="0"
+                        min="0.1"
+                        max="20000"
                         readonly
                     >
-                    <small class="calculator__helper">A distância será preenchida automaticamente</small>
+                    <small class="calculator__helper">A distância aproximada será preenchida automaticamente</small>
                 </div>
 
                 <div class="calculator__field">
@@ -67,6 +68,20 @@
                         >
                         <span class="calculator__checkbox-text">Inserir distância manualmente</span>
                     </label>
+                </div>
+
+                                <div class="calculator__field">
+                    <label for="car-occupants" class="calculator__label">Ocupantes do carro</label>
+                    <input
+                        type="number"
+                        id="car-occupants"
+                        class="calculator__input"
+                        value="1"
+                        min="1"
+                        max="5"
+                        step="1"
+                    >
+                    <small class="calculator__helper">Para comparar o carro por pessoa (1 a 5)</small>
                 </div>
 
                 <fieldset class="calculator__transport">
@@ -100,7 +115,7 @@
                                 value="bus"
                                 class="calculator__transport-input"
                             >
-                            <span class="calculator__transport-label">🚌 Ônibus</span>
+                            <span class="calculator__transport-label">🚌 Ônibus rodoviário</span>
                         </label>
 
                         <label class="calculator__transport-option">
@@ -110,7 +125,7 @@
                                 value="truck"
                                 class="calculator__transport-input"
                             >
-                            <span class="calculator__transport-label">🚚 Caminhão</span>
+                            <span class="calculator__transport-label">🚚 Caminhão (carga)</span>
                         </label>
                     </div>
                 </fieldset>
