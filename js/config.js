@@ -1,23 +1,63 @@
 /**
  * CONFIG - Configuração Global da Aplicação
- * 
+ *
  * Contém:
- * - Fatores de emissão de CO2 por modo de transporte
+ * - Fatores de emissão de CO2e por modo de transporte, com fonte, ano,
+ *   unidade e base declarados
  * - Metadados dos modos de transporte (label, ícone, cor)
- * - Configurações de créditos de carbono
+ * - Configurações de créditos de carbono (faixa ilustrativa datada)
+ * - Limites de entrada (distância e ocupantes do carro)
  * - Métodos para inicializar datalist e preenchimento automático de distância
  */
 
 const CONFIG = {
   /**
-   * Fatores de emissão de CO2 em kg por quilômetro
-   * Baseado em dados de agências ambientais
+   * Fonte dos fatores de emissão.
+   *
+   * UK Government GHG Conversion Factors 2025 (DESNZ/DEFRA), emissões
+   * diretas tank-to-wheel, GWP-100 AR5. São médias do Reino Unido usadas
+   * como referência educacional citada — não são fatores oficiais do
+   * Brasil e o resultado é uma estimativa, não um inventário.
+   */
+  EMISSION_FACTOR_SOURCE: {
+    name: "UK Government GHG Conversion Factors 2025 (DESNZ/DEFRA)",
+    year: 2025,
+    scope: "Emissões diretas (tank-to-wheel), GWP-100 AR5; médias do Reino Unido",
+    url: "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025"
+  },
+
+  /**
+   * Fatores de emissão de CO2e, com unidade e base explícitas.
+   *
+   * - bicycle/bus: por passageiro-km (a emissão já é por pessoa)
+   * - car: por veículo-km (dividir pelos ocupantes para comparar por pessoa)
+   * - truck: por veículo-km de carga (não é transporte de passageiros)
    */
   EMISSION_FACTORS: {
-    bicycle: 0,
-    car: 0.12,
-    bus: 0.089,
-    truck: 0.96
+    bicycle: {
+      value: 0,
+      unit: "kgCO2e/passageiro-km",
+      basis: "passageiro",
+      note: "Emissão direta zero; exclui ciclo de vida, fabricação e alimentação"
+    },
+    bus: {
+      value: 0.02776,
+      unit: "kgCO2e/passageiro-km",
+      basis: "passageiro",
+      note: "Ônibus rodoviário (coach), média de ocupação da fonte"
+    },
+    car: {
+      value: 0.16272,
+      unit: "kgCO2e/veículo-km",
+      basis: "veiculo",
+      note: "Carro médio a gasolina; dividir pelos ocupantes para comparar por pessoa"
+    },
+    truck: {
+      value: 0.89121,
+      unit: "kgCO2e/veículo-km",
+      basis: "carga",
+      note: "Caminhão de carga (HGV médio carregado); fora do ranking de passageiros"
+    }
   },
 
   /**
@@ -36,78 +76,100 @@ const CONFIG = {
       color: "#ef4444"
     },
     bus: {
-      label: "Ônibus",
+      label: "Ônibus rodoviário",
       icon: "🚌",
       color: "#f59e0b"
     },
     truck: {
-      label: "Caminhão",
+      label: "Caminhão (carga)",
       icon: "🚛",
       color: "#8b5cf6"
     }
   },
 
   /**
-   * Configurações de créditos de carbono
+   * Configurações de créditos de carbono.
+   *
+   * 1 crédito = 1 tonelada de CO2e (1.000 kg). O preço não tem cotação
+   * única: a faixa abaixo é ilustrativa, observada em listagens de
+   * marketplace brasileiro consultadas em 27/12/2026 (créditos de
+   * R$ 40 a R$ 110 por tCO2e, conforme o tipo de projeto). Não é preço
+   * médio nem oferta de compra; a calculadora não vende nem compensa
+   * créditos.
    */
   CARBON_CREDIT: {
     KG_PER_CREDIT: 1000,
-    PRICE_MIN_BRL: 50,
-    PRICE_MAX_BRL: 150
+    PRICE_RANGE_BRL: {
+      min: 40,
+      max: 110,
+      note: "Faixa ilustrativa por tCO2e, listagens de marketplace brasileiro consultadas em 27/12/2026; varia por tipo de projeto"
+    }
+  },
+
+  /**
+   * Faixa plausível de distância aceita (km). O teto é aproximadamente
+   * meia circunferência da Terra; acima disso é erro de digitação.
+   */
+  DISTANCE_LIMITS_KM: {
+    min: 0.1,
+    max: 20000
+  },
+
+  /**
+   * Ocupantes do carro para a comparação por pessoa.
+   */
+  CAR_OCCUPANTS: {
+    min: 1,
+    max: 5,
+    default: 1
   },
 
   /**
    * Popula a datalist com todas as cidades disponíveis em RoutesDB
-   * 
-   * Processo:
-   * 1. Obtém lista de cidades de RoutesDB.getAllCities()
-   * 2. Encontra o elemento datalist com id 'cities-list'
-   * 3. Cria elementos <option> para cada cidade
-   * 4. Adiciona à datalist
    */
   populateDatalist: function() {
     try {
       // Verifica se RoutesDB está disponível
       if (typeof RoutesDB === 'undefined') {
-        console.error('RoutesDB não está carregado. Certifique-se que routes-data.js foi carregado antes.');
         return;
       }
 
       // Obtém a lista de cidades
       const cities = RoutesDB.getAllCities();
-      
+
       // Obtém o elemento datalist
       const datalist = document.getElementById('cities-list');
-      
+
       if (!datalist) {
-        console.error('Elemento datalist com id "cities-list" não encontrado.');
         return;
       }
 
       // Limpa datalist anterior (se houver)
-      datalist.innerHTML = '';
+      datalist.replaceChildren();
 
-      // Cria e adiciona opciones para cada cidade
+      // Cria e adiciona opções para cada cidade
       cities.forEach(city => {
         const option = document.createElement('option');
         option.value = city;
         datalist.appendChild(option);
       });
-
-      console.log(`Datalist populada com ${cities.length} cidades.`);
     } catch (error) {
-      console.error('Erro ao popular datalist:', error);
     }
   },
 
   /**
    * Configura o preenchimento automático de distância
-   * 
+   *
    * Funcionalidades:
    * - Busca automática de distância quando origem e destino são preenchidos
+   *   (sem diferenciar acentos ou caixa, reagindo à digitação e à seleção)
+   * - Barra origem igual ao destino
    * - Torna o campo readonly quando distância é encontrada
    * - Permite inserção manual de distância via checkbox
    * - Mensagens de feedback ao usuário
+   *
+   * As distâncias pré-cadastradas são exemplos rodoviários aproximados,
+   * sem fonte por rota; o campo manual é a forma de usar a distância real.
    */
   setupDistanceAutofill: function() {
     try {
@@ -116,12 +178,19 @@ const CONFIG = {
       const destinationInput = document.getElementById('destination');
       const distanceInput = document.getElementById('distance');
       const manualCheckbox = document.getElementById('manual-distance');
-      const helperText = document.querySelector('.calculator__helper');
+      const helperText = document.getElementById('distance-helper');
 
       if (!originInput || !destinationInput || !distanceInput || !manualCheckbox) {
-        console.error('Um ou mais elementos de entrada não foram encontrados.');
         return;
       }
+
+      const setHelper = (text, state) => {
+        if (helperText) {
+          helperText.textContent = text;
+          helperText.className = 'calculator__helper' +
+            (state ? ' calculator__helper--' + state : '');
+        }
+      };
 
       /**
        * Função auxiliar para tentar preencher a distância automaticamente
@@ -135,52 +204,46 @@ const CONFIG = {
         const origin = originInput.value.trim();
         const destination = destinationInput.value.trim();
 
+        if (origin && destination && RoutesDB.isSameCity(origin, destination)) {
+          distanceInput.value = '';
+          distanceInput.readOnly = true;
+          distanceInput.classList.add('calculator__input--readonly');
+          setHelper('Origem e destino são a mesma cidade.', 'warning');
+          return;
+        }
+
         // Se ambos os campos estão preenchidos
         if (origin && destination) {
           const distance = RoutesDB.findDistance(origin, destination);
 
           if (distance !== null) {
-            // Distância encontrada
+            // Distância encontrada (exemplo aproximado, sem fonte por rota)
             distanceInput.value = distance;
             distanceInput.readOnly = true;
-            distanceInput.style.backgroundColor = 'var(--gray-50)';
-            
-            // Atualiza helper text com mensagem de sucesso
-            if (helperText) {
-              helperText.textContent = '✓ Distância preenchida automaticamente';
-              helperText.style.color = 'var(--primary)';
-              helperText.style.fontWeight = '600';
-            }
+            distanceInput.classList.add('calculator__input--readonly');
+            setHelper('Distância aproximada de exemplo preenchida automaticamente.', 'success');
           } else {
             // Distância não encontrada
             distanceInput.value = '';
             distanceInput.readOnly = true;
-            distanceInput.style.backgroundColor = 'var(--gray-100)';
-            
-            // Atualiza helper text com sugestão
-            if (helperText) {
-              helperText.textContent = '⚠ Rota não encontrada. Insira a distância manualmente.';
-              helperText.style.color = 'var(--warning)';
-              helperText.style.fontWeight = '400';
-            }
+            distanceInput.classList.add('calculator__input--readonly');
+            setHelper('Rota não encontrada na base de exemplos. Insira a distância manualmente.', 'warning');
           }
         } else {
           // Um ou ambos os campos estão vazios
           distanceInput.value = '';
           distanceInput.readOnly = true;
-          distanceInput.style.backgroundColor = 'var(--gray-100)';
-          
-          if (helperText) {
-            helperText.textContent = 'A distância será preenchida automaticamente';
-            helperText.style.color = 'var(--gray-500)';
-            helperText.style.fontWeight = '400';
-          }
+          distanceInput.classList.add('calculator__input--readonly');
+          setHelper('A distância aproximada será preenchida automaticamente.');
         }
       };
 
       /**
-       * Event listeners para os campos de origem e destino
+       * Event listeners para os campos de origem e destino:
+       * 'input' reage à digitação/seleção no datalist, 'change' à confirmação.
        */
+      originInput.addEventListener('input', tryAutoFillDistance);
+      destinationInput.addEventListener('input', tryAutoFillDistance);
       originInput.addEventListener('change', tryAutoFillDistance);
       destinationInput.addEventListener('change', tryAutoFillDistance);
 
@@ -191,23 +254,20 @@ const CONFIG = {
         if (manualCheckbox.checked) {
           // Quando marcado: permite edição manual
           distanceInput.readOnly = false;
-          distanceInput.style.backgroundColor = 'var(--white)';
+          distanceInput.classList.remove('calculator__input--readonly');
           distanceInput.value = '';
-          
-          if (helperText) {
-            helperText.textContent = 'Insira a distância em quilômetros';
-            helperText.style.color = 'var(--info)';
-            helperText.style.fontWeight = '600';
-          }
+          setHelper('Insira a distância em quilômetros (0,1 a 20.000 km).', 'info');
         } else {
           // Quando desmarcado: tenta preencher automaticamente novamente
           tryAutoFillDistance();
         }
       });
-
-      console.log('Preenchimento automático de distância configurado.');
     } catch (error) {
-      console.error('Erro ao configurar preenchimento automático de distância:', error);
     }
   }
 };
+
+// Exportação para testes em Node (node:test); no navegador é ignorada.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = CONFIG;
+}

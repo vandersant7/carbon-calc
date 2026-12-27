@@ -1,155 +1,221 @@
 /**
- * Calculator - Objeto de Cálculos de Emissões de CO2
- * 
- * Contém métodos para:
- * - Calcular emissão de CO2 por modo de transporte
- * - Comparar emissões entre todos os modos
- * - Calcular economia de emissões
- * - Calcular créditos de carbono
- * - Estimar preço de créditos de carbono
+ * Calculator - Núcleo de cálculos de emissões de CO2e
+ *
+ * Funções puras, sem DOM:
+ * - Calcular emissão por modo de transporte, respeitando a base do fator
+ *   (por passageiro, por veículo dividido pelos ocupantes, ou carga)
+ * - Comparar os modos de passageiros e exibir a carga separada
+ * - Calcular economia (ou emissão a mais) em relação ao carro
+ * - Calcular créditos de carbono e a faixa ilustrativa de preço
+ *
+ * Regras do núcleo:
+ * - Entrada inválida é erro explícito (exceção), nunca 0 silencioso
+ * - Nenhum arredondamento intermediário: arredondar é só na exibição
+ * - Fatores e fonte vêm de CONFIG.EMISSION_FACTORS (DEFRA/DESNZ 2025)
  */
 
 const Calculator = {
   /**
-   * Calcula a emissão de CO2 para um modo de transporte específico
-   * 
-   * Fórmula: distância (km) × fator de emissão (kg CO2/km)
-   * 
+   * Valida a distância. Lança RangeError se fora da faixa plausível.
+   *
    * @param {number} distanceKm - Distância em quilômetros
-   * @param {string} transportMode - Modo de transporte (bicycle, car, bus, truck)
-   * @returns {number} Emissão de CO2 em kg, arredondada para 2 casas decimais
+   * @returns {number} A própria distância, se válida
    */
-  calculateEmission: function(distanceKm, transportMode) {
-    // Valida se o modo de transporte existe nas configurações
-    if (!CONFIG.EMISSION_FACTORS.hasOwnProperty(transportMode)) {
-      console.error(`Modo de transporte "${transportMode}" não reconhecido.`);
-      return 0;
+  validateDistance: function(distanceKm) {
+    const limits = CONFIG.DISTANCE_LIMITS_KM;
+    if (typeof distanceKm !== 'number' || !Number.isFinite(distanceKm) ||
+        distanceKm < limits.min || distanceKm > limits.max) {
+      throw new RangeError(
+        `Distância inválida: informe um valor entre ${limits.min} e ${limits.max} km.`
+      );
+    }
+    return distanceKm;
+  },
+
+  /**
+   * Valida a quantidade de ocupantes do carro (inteiro na faixa declarada).
+   *
+   * @param {number} occupants - Ocupantes do carro
+   * @returns {number} A própria quantidade, se válida
+   */
+  validateOccupants: function(occupants) {
+    const limits = CONFIG.CAR_OCCUPANTS;
+    if (!Number.isInteger(occupants) ||
+        occupants < limits.min || occupants > limits.max) {
+      throw new RangeError(
+        `Ocupantes inválidos: informe um número inteiro entre ${limits.min} e ${limits.max}.`
+      );
+    }
+    return occupants;
+  },
+
+  /**
+   * Retorna o fator de emissão do modo, ou lança erro se desconhecido.
+   *
+   * @param {string} transportMode - bicycle, car, bus ou truck
+   * @returns {Object} Fator com value, unit, basis e note
+   */
+  getFactor: function(transportMode) {
+    if (!Object.prototype.hasOwnProperty.call(CONFIG.EMISSION_FACTORS, transportMode)) {
+      throw new RangeError(`Modo de transporte "${transportMode}" não reconhecido.`);
+    }
+    return CONFIG.EMISSION_FACTORS[transportMode];
+  },
+
+  /**
+   * Calcula a emissão de CO2e de um modo de transporte.
+   *
+   * A base do fator manda no resultado:
+   * - passageiro (bicicleta, ônibus): emissão por pessoa na viagem
+   * - veículo (carro): emissão do veículo dividida pelos ocupantes,
+   *   ou seja, por pessoa
+   * - carga (caminhão): emissão do veículo na viagem, sem dividir
+   *
+   * @param {number} distanceKm - Distância em quilômetros
+   * @param {string} transportMode - Modo de transporte
+   * @param {number} [occupants] - Ocupantes do carro (padrão: 1)
+   * @returns {number} Emissão em kgCO2e, sem arredondamento
+   */
+  calculateEmission: function(distanceKm, transportMode, occupants) {
+    this.validateDistance(distanceKm);
+    const factor = this.getFactor(transportMode);
+    const people = occupants === undefined ? CONFIG.CAR_OCCUPANTS.default : occupants;
+
+    if (factor.basis === 'veiculo') {
+      this.validateOccupants(people);
+      return (distanceKm * factor.value) / people;
     }
 
-    // Obtém o fator de emissão para o modo especificado
-    const emissionFactor = CONFIG.EMISSION_FACTORS[transportMode];
-
-    // Calcula: distância × fator de emissão
-    const emission = distanceKm * emissionFactor;
-
-    // Retorna arredondado a 2 casas decimais
-    return Math.round(emission * 100) / 100;
+    return distanceKm * factor.value;
   },
 
   /**
-   * Calcula emissões de CO2 para todos os modos de transporte
-   * e compara com a emissão do carro (linha de base)
-   * 
-   * Fórmula de comparação: (emissão / emissão_carro) × 100
-   * 
+   * Emissão do carro por veículo (sem dividir pelos ocupantes).
+   * É a baseline coerente para comparar com o caminhão, veículo a veículo.
+   *
    * @param {number} distanceKm - Distância em quilômetros
-   * @returns {Array} Array de objetos com modo, emissão e percentual vs carro
-   *                  Ordenado por emissão (menor primeiro)
+   * @returns {number} Emissão em kgCO2e por veículo
    */
-  calculateAllModes: function(distanceKm) {
-    // Array para armazenar resultados
-    const results = [];
-
-    // Calcula emissão do carro (baseline para comparação)
-    const carEmission = this.calculateEmission(distanceKm, 'car');
-
-    // Itera sobre todos os modos de transporte
-    Object.keys(CONFIG.EMISSION_FACTORS).forEach(mode => {
-      // Calcula emissão para o modo atual
-      const emission = this.calculateEmission(distanceKm, mode);
-
-      // Calcula percentual em relação ao carro
-      // Evita divisão por zero caso carEmission seja 0
-      let percentageVsCar = 0;
-      if (carEmission > 0) {
-        percentageVsCar = Math.round((emission / carEmission) * 100 * 100) / 100;
-      }
-
-      // Adiciona resultado ao array
-      results.push({
-        mode: mode,
-        emission: emission,
-        percentageVsCar: percentageVsCar
-      });
-    });
-
-    // Ordena por emissão (menor primeiro)
-    results.sort((a, b) => a.emission - b.emission);
-
-    return results;
+  calculateCarVehicleEmission: function(distanceKm) {
+    return this.calculateEmission(distanceKm, 'car', 1);
   },
 
   /**
-   * Calcula a economia de emissões entre dois valores
-   * 
-   * Fórmulas:
-   * - Economia em kg: baseline - emissão
-   * - Percentual: (economia / baseline) × 100
-   * 
-   * @param {number} emission - Emissão do modo escolhido em kg
-   * @param {number} baselineEmission - Emissão do carro (baseline) em kg
-   * @returns {Object} Objeto com savedKg e percentage, ambos com 2 casas decimais
+   * Compara os modos de transporte para uma distância.
+   *
+   * Os modos de passageiros (bicicleta, ônibus, carro por ocupante) vêm
+   * ordenados por emissão, com percentual em relação ao carro por pessoa.
+   * O caminhão vem por último, no grupo "carga", sem percentual: comparar
+   * veículo de carga com emissão por pessoa misturaria as bases.
+   *
+   * @param {number} distanceKm - Distância em quilômetros
+   * @param {number} [occupants] - Ocupantes do carro (padrão: 1)
+   * @returns {Array} Itens com mode, emission, basis, group e percentageVsCar
+   *                  (percentageVsCar é null para a carga)
+   */
+  calculateAllModes: function(distanceKm, occupants) {
+    this.validateDistance(distanceKm);
+    const people = occupants === undefined ? CONFIG.CAR_OCCUPANTS.default : occupants;
+    this.validateOccupants(people);
+
+    const carPerPerson = this.calculateEmission(distanceKm, 'car', people);
+
+    const passengerModes = Object.keys(CONFIG.EMISSION_FACTORS)
+      .filter(mode => CONFIG.EMISSION_FACTORS[mode].basis !== 'carga')
+      .map(mode => {
+        const emission = this.calculateEmission(distanceKm, mode, people);
+        return {
+          mode: mode,
+          emission: emission,
+          basis: CONFIG.EMISSION_FACTORS[mode].basis,
+          group: 'passageiros',
+          percentageVsCar: carPerPerson > 0 ? (emission / carPerPerson) * 100 : 0
+        };
+      })
+      .sort((a, b) => a.emission - b.emission);
+
+    const cargoModes = Object.keys(CONFIG.EMISSION_FACTORS)
+      .filter(mode => CONFIG.EMISSION_FACTORS[mode].basis === 'carga')
+      .map(mode => ({
+        mode: mode,
+        emission: this.calculateEmission(distanceKm, mode, people),
+        basis: CONFIG.EMISSION_FACTORS[mode].basis,
+        group: 'carga',
+        percentageVsCar: null
+      }));
+
+    return passengerModes.concat(cargoModes);
+  },
+
+  /**
+   * Compara uma emissão com a baseline (carro).
+   *
+   * Economia só existe quando a emissão é menor. Quando é maior, o
+   * resultado diz quanto é a mais — nunca "economia negativa".
+   *
+   * @param {number} emission - Emissão do modo escolhido em kgCO2e
+   * @param {number} baselineEmission - Emissão do carro em kgCO2e
+   * @returns {Object} { relation: 'economia'|'a-mais'|'igual',
+   *                     differenceKg, percentage }
+   *                   differenceKg e percentage são sempre >= 0;
+   *                   percentage é em relação à baseline.
    */
   calculateSavings: function(emission, baselineEmission) {
-    // Calcula emissão economizada
-    const savedKg = baselineEmission - emission;
-
-    // Calcula percentual de economia
-    let percentage = 0;
-    if (baselineEmission > 0) {
-      percentage = Math.round((savedKg / baselineEmission) * 100 * 100) / 100;
+    if (!Number.isFinite(emission) || emission < 0 ||
+        !Number.isFinite(baselineEmission) || baselineEmission < 0) {
+      throw new RangeError('Emissões inválidas para comparação.');
     }
 
+    const difference = baselineEmission - emission;
+    const relation = difference > 0 ? 'economia' : (difference < 0 ? 'a-mais' : 'igual');
+    const differenceKg = Math.abs(difference);
+    const percentage = baselineEmission > 0
+      ? (differenceKg / baselineEmission) * 100
+      : 0;
+
     return {
-      savedKg: Math.round(savedKg * 100) / 100,
+      relation: relation,
+      differenceKg: differenceKg,
       percentage: percentage
     };
   },
 
   /**
-   * Calcula quantos créditos de carbono correspondem à emissão
-   * 
-   * Fórmula: emissão (kg) ÷ kg_por_crédito
-   * 
-   * @param {number} emissionKg - Emissão em quilogramas de CO2
-   * @returns {number} Quantidade de créditos, arredondada para 4 casas decimais
+   * Créditos de carbono equivalentes à emissão (1 crédito = 1 tCO2e).
+   *
+   * @param {number} emissionKg - Emissão em kgCO2e
+   * @returns {number} Créditos equivalentes, sem arredondamento
    */
   calculateCarbonCredits: function(emissionKg) {
-    // Obtém quantidade de kg por crédito das configurações
-    const kgPerCredit = CONFIG.CARBON_CREDIT.KG_PER_CREDIT;
-
-    // Calcula créditos: emissão / kg_por_crédito
-    const credits = emissionKg / kgPerCredit;
-
-    // Retorna arredondado a 4 casas decimais
-    return Math.round(credits * 10000) / 10000;
+    if (!Number.isFinite(emissionKg) || emissionKg < 0) {
+      throw new RangeError('Emissão inválida para calcular créditos.');
+    }
+    return emissionKg / CONFIG.CARBON_CREDIT.KG_PER_CREDIT;
   },
 
   /**
-   * Estima o preço de créditos de carbono com base no intervalo configurado
-   * 
-   * Fórmulas:
-   * - Mínimo: créditos × PRICE_MIN_BRL
-   * - Máximo: créditos × PRICE_MAX_BRL
-   * - Médio: (mínimo + máximo) / 2
-   * 
-   * @param {number} credits - Quantidade de créditos de carbono
-   * @returns {Object} Objeto com min, max e average, todos com 2 casas decimais
+   * Faixa ilustrativa de preço dos créditos equivalentes.
+   *
+   * Não há preço médio: crédito de carbono não tem cotação única e a
+   * faixa configurada é datada e citada em CONFIG.CARBON_CREDIT.
+   *
+   * @param {number} credits - Créditos equivalentes
+   * @returns {Object} { min, max, note } em reais, sem arredondamento
    */
   estimateCreditPrice: function(credits) {
-    // Obtém preços mínimo e máximo das configurações
-    const priceMin = CONFIG.CARBON_CREDIT.PRICE_MIN_BRL;
-    const priceMax = CONFIG.CARBON_CREDIT.PRICE_MAX_BRL;
-
-    // Calcula valores em reais
-    const minPrice = credits * priceMin;
-    const maxPrice = credits * priceMax;
-    const averagePrice = (minPrice + maxPrice) / 2;
-
+    if (!Number.isFinite(credits) || credits < 0) {
+      throw new RangeError('Quantidade de créditos inválida.');
+    }
+    const range = CONFIG.CARBON_CREDIT.PRICE_RANGE_BRL;
     return {
-      min: Math.round(minPrice * 100) / 100,
-      max: Math.round(maxPrice * 100) / 100,
-      average: Math.round(averagePrice * 100) / 100
+      min: credits * range.min,
+      max: credits * range.max,
+      note: range.note
     };
   }
 };
+
+// Exportação para testes em Node (node:test); no navegador é ignorada.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = Calculator;
+}

@@ -1,0 +1,8 @@
+{
+  "description": "Calculadora educacional de emissões de CO2e de transporte, com fatores citados e testes do núcleo.",
+  "name": "carbon-calc",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/carbon-calc.test.js"
+  }
+}
