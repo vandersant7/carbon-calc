@@ -101,44 +101,9 @@ const UI = {
   scrollToElement: function(elementId) {
     const element = document.getElementById(elementId);
     if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     }
-  },
-
-  /**
-   * ========================================
-   * LOADING METHODS (Métodos de Carregamento)
-   * ======================================== 
-   */
-
-  /**
-   * Mostra estado de carregamento no botão
-   * Salva texto original e substitui por spinner + "Calculando..."
-   * 
-   * @param {HTMLElement} buttonElement - Elemento do botão
-   */
-  showLoading: function(buttonElement) {
-    // Salva texto original em atributo data
-    buttonElement.dataset.originalText = buttonElement.innerText;
-    
-    // Desabilita o botão
-    buttonElement.disabled = true;
-    
-    // Substitui conteúdo por spinner e texto
-    buttonElement.innerHTML = '<span class="spinner"></span> Calculando...';
-  },
-
-  /**
-   * Oculta estado de carregamento e restaura o botão ao normal
-   * 
-   * @param {HTMLElement} buttonElement - Elemento do botão
-   */
-  hideLoading: function(buttonElement) {
-    // Habilita o botão
-    buttonElement.disabled = false;
-    
-    // Restaura texto original
-    buttonElement.innerText = buttonElement.dataset.originalText || 'Calcular emissão';
   },
 
   /**
@@ -180,7 +145,7 @@ const UI = {
           <div class="results__card-label">Trajeto</div>
           <div class="results__card-content">
             <span class="results__city">${this.escapeHtml(data.origin)}</span>
-            <span class="results__arrow">→</span>
+            <span class="results__arrow" aria-hidden="true">→</span>
             <span class="results__city">${this.escapeHtml(data.destination)}</span>
           </div>
         </div>
@@ -195,7 +160,7 @@ const UI = {
         <div class="results__card results__card--emission">
           <div class="results__card-label">Emissão de CO₂</div>
           <div class="results__card-value results__emission-value">
-            🍃 ${formattedEmission} kg
+            <span aria-hidden="true">🍃</span> ${formattedEmission} kg
           </div>
           ${data.basisLabel ? `<div class="results__card-helper">${this.escapeHtml(data.basisLabel)}</div>` : ''}
         </div>
@@ -204,7 +169,7 @@ const UI = {
         <div class="results__card results__card--transport">
           <div class="results__card-label">Modo de Transporte</div>
           <div class="results__card-content results__transport-content">
-            <span class="results__transport-icon">${modeInfo.icon}</span>
+            <span class="results__transport-icon" aria-hidden="true">${modeInfo.icon}</span>
             <span class="results__transport-label">${modeInfo.label}</span>
           </div>
         </div>
@@ -279,10 +244,10 @@ const UI = {
         <div class="comparison__item ${isSelected ? 'comparison__item--selected' : ''}">
           <div class="comparison__header">
             <div class="comparison__mode-info">
-              <span class="comparison__icon">${modeInfo.icon}</span>
+              <span class="comparison__icon" aria-hidden="true">${modeInfo.icon}</span>
               <span class="comparison__label">${modeInfo.label}</span>
             </div>
-            ${isSelected ? '<span class="comparison__badge">✓ Selecionado</span>' : ''}
+            ${isSelected ? '<span class="comparison__badge"><span aria-hidden="true">✓</span> Selecionado</span>' : ''}
           </div>
 
           <div class="comparison__stats">
@@ -290,9 +255,18 @@ const UI = {
             <div class="comparison__percentage">${percentageText}</div>
           </div>
 
-          <div class="comparison__bar-container">
+          <div
+            class="comparison__bar-container"
+            role="progressbar"
+            aria-label="Emissão de ${modeInfo.label}"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="${Math.round(widthPercent)}"
+            aria-valuetext="${this.formatNumber(item.emission, 2)} kg CO₂, ${percentageText}"
+          >
             <div
               class="comparison__bar"
+              aria-hidden="true"
               style="width: ${widthPercent}%; background-color: ${barColor};"
             ></div>
           </div>
@@ -320,7 +294,7 @@ const UI = {
     // Info box com mensagem útil
     html += `
       <div class="comparison__info">
-        <h3 class="comparison__info-title">💡 Dica</h3>
+        <h3 class="comparison__info-title"><span aria-hidden="true">💡</span> Dica</h3>
         <p class="comparison__info-text">
           Use transportes com menor emissão de CO₂ para reduzir seu impacto ambiental.
           Bicicleta e transporte público são as melhores opções!
@@ -336,10 +310,10 @@ const UI = {
    * 
    * Estrutura HTML:
    * - Grid com 2 cards:
-   *   - Card de créditos necessários
+   *   - Card de créditos equivalentes
    *   - Card de preço estimado com range
    * - Info box explicando créditos de carbono
-   * - Botão "Compensar Emissões"
+   * - Link para a metodologia (sem botão de compensar: não há venda)
    * 
    * @param {Object} creditsData - Objeto contendo:
    *   - credits: quantidade de créditos
@@ -347,7 +321,7 @@ const UI = {
    * @returns {string} HTML string com créditos de carbono
    */
   renderCarbonCredits: function(creditsData) {
-    const formattedCredits = this.formatNumber(creditsData.credits, 4);
+    const formattedCredits = this.formatNumber(creditsData.credits, 3);
     const formattedMin = this.formatCurrency(creditsData.price.min);
     const formattedMax = this.formatCurrency(creditsData.price.max);
 
@@ -357,9 +331,9 @@ const UI = {
         <div class="carbon-credits__grid">
           <!-- Card de Créditos -->
           <div class="carbon-credits__card carbon-credits__card--credits">
-            <div class="carbon-credits__card-label">Créditos Necessários</div>
+            <div class="carbon-credits__card-label">Créditos Equivalentes</div>
             <div class="carbon-credits__card-value">${formattedCredits}</div>
-            <div class="carbon-credits__card-helper">1 crédito = 1.000 kg CO₂</div>
+            <div class="carbon-credits__card-helper">1 crédito = 1 tCO₂e (1.000 kg)</div>
           </div>
 
           <!-- Card de Faixa Ilustrativa de Preço -->
@@ -372,18 +346,18 @@ const UI = {
 
         <!-- Info Box -->
         <div class="carbon-credits__info">
-          <h3 class="carbon-credits__info-title">🌍 O que são Créditos de Carbono?</h3>
+          <h3 class="carbon-credits__info-title"><span aria-hidden="true">🌍</span> O que são créditos de carbono?</h3>
           <p class="carbon-credits__info-text">
-            Créditos de carbono são certificados que representam uma tonelada de CO₂ 
-            removida ou deixada de ser emitida. Você pode compensar suas emissões 
-            investindo em projetos de reflorestamento e energia limpa.
+            Créditos de carbono são certificados que representam uma tonelada de CO₂e
+            removida ou deixada de ser emitida por um projeto. O valor acima é só a
+            equivalência da sua emissão estimada: esta calculadora não vende nem
+            compensa créditos, e a faixa de preço é ilustrativa e datada.
           </p>
         </div>
 
-        <!-- Botão de Ação -->
-        <button class="carbon-credits__button" disabled>
-          💚 Compensar Emissões
-        </button>
+        <p class="carbon-credits__methodology-link">
+          <a href="#como-calculamos">Veja como calculamos: fatores, fontes e limites</a>
+        </p>
       </div>
     `;
 

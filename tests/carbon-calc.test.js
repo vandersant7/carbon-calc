@@ -217,3 +217,47 @@ test('percentuais formatados em pt-BR', () => {
   assert.equal(UI.formatPercent(74.17), '74,2%');
   assert.equal(UI.formatPercent(100), '100,0%');
 });
+
+// ---------- Interface acessível (Etapa 2) ----------
+
+test('comparação expõe progressbar com valor em texto, não só cor', () => {
+  const html = UI.renderComparison(Calculator.calculateAllModes(430, 1), 'bus');
+  assert.match(html, /role="progressbar"/);
+  assert.match(html, /aria-valuetext="[^"]*kg CO₂, [^"]*vs carro \(por pessoa\)"/);
+  assert.match(html, /aria-label="Emissão de Ônibus rodoviário"/);
+  assert.match(html, /aria-hidden="true">🚌</);
+});
+
+test('créditos sem botão morto de compensar e com link da metodologia', () => {
+  const html = UI.renderCarbonCredits({
+    credits: Calculator.calculateCarbonCredits(69.9696),
+    price: Calculator.estimateCreditPrice(0.0699696)
+  });
+  assert.ok(!html.includes('disabled'));
+  assert.ok(!html.includes('Compensar Emissões'));
+  assert.match(html, /href="#como-calculamos"/);
+  assert.match(html, /não vende nem\s+compensa créditos/);
+});
+
+test('página sem alert, delay, typo comparisson nem crédito a IA', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const index = read('index.html');
+  const app = read('js/app.js');
+  const css = read('css/style.css');
+
+  assert.ok(!app.includes('alert('));
+  assert.ok(!app.includes('setTimeout'));
+  assert.ok(!app.includes('console.log'));
+  for (const content of [index, app, css]) {
+    assert.ok(!content.includes('comparisson'));
+  }
+  assert.ok(!index.includes('Copilot'));
+  assert.match(index, /<title>Calculadora de emissões de CO₂<\/title>/);
+  assert.match(index, /aria-live="polite"/);
+  assert.match(index, /id="como-calculamos"/);
+  assert.match(index, /0,02776 kgCO₂e\/passageiro-km/);
+  assert.match(index, /aria-describedby="origin-error"/);
+  assert.match(css, /prefers-reduced-motion/);
+});

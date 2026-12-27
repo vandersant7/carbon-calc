@@ -131,7 +131,6 @@ const CONFIG = {
     try {
       // Verifica se RoutesDB está disponível
       if (typeof RoutesDB === 'undefined') {
-        console.error('RoutesDB não está carregado. Certifique-se que routes-data.js foi carregado antes.');
         return;
       }
 
@@ -142,7 +141,6 @@ const CONFIG = {
       const datalist = document.getElementById('cities-list');
 
       if (!datalist) {
-        console.error('Elemento datalist com id "cities-list" não encontrado.');
         return;
       }
 
@@ -156,7 +154,6 @@ const CONFIG = {
         datalist.appendChild(option);
       });
     } catch (error) {
-      console.error('Erro ao popular datalist:', error);
     }
   },
 
@@ -181,18 +178,17 @@ const CONFIG = {
       const destinationInput = document.getElementById('destination');
       const distanceInput = document.getElementById('distance');
       const manualCheckbox = document.getElementById('manual-distance');
-      const helperText = document.querySelector('.calculator__helper');
+      const helperText = document.getElementById('distance-helper');
 
       if (!originInput || !destinationInput || !distanceInput || !manualCheckbox) {
-        console.error('Um ou mais elementos de entrada não foram encontrados.');
         return;
       }
 
-      const setHelper = (text, color, weight) => {
+      const setHelper = (text, state) => {
         if (helperText) {
           helperText.textContent = text;
-          helperText.style.color = color;
-          helperText.style.fontWeight = weight;
+          helperText.className = 'calculator__helper' +
+            (state ? ' calculator__helper--' + state : '');
         }
       };
 
@@ -211,8 +207,8 @@ const CONFIG = {
         if (origin && destination && RoutesDB.isSameCity(origin, destination)) {
           distanceInput.value = '';
           distanceInput.readOnly = true;
-          distanceInput.style.backgroundColor = 'var(--gray-100)';
-          setHelper('⚠ Origem e destino são a mesma cidade.', 'var(--warning)', '400');
+          distanceInput.classList.add('calculator__input--readonly');
+          setHelper('Origem e destino são a mesma cidade.', 'warning');
           return;
         }
 
@@ -224,21 +220,21 @@ const CONFIG = {
             // Distância encontrada (exemplo aproximado, sem fonte por rota)
             distanceInput.value = distance;
             distanceInput.readOnly = true;
-            distanceInput.style.backgroundColor = 'var(--gray-50)';
-            setHelper('✓ Distância aproximada de exemplo preenchida automaticamente', 'var(--primary)', '600');
+            distanceInput.classList.add('calculator__input--readonly');
+            setHelper('Distância aproximada de exemplo preenchida automaticamente.', 'success');
           } else {
             // Distância não encontrada
             distanceInput.value = '';
             distanceInput.readOnly = true;
-            distanceInput.style.backgroundColor = 'var(--gray-100)';
-            setHelper('⚠ Rota não encontrada. Insira a distância manualmente.', 'var(--warning)', '400');
+            distanceInput.classList.add('calculator__input--readonly');
+            setHelper('Rota não encontrada na base de exemplos. Insira a distância manualmente.', 'warning');
           }
         } else {
           // Um ou ambos os campos estão vazios
           distanceInput.value = '';
           distanceInput.readOnly = true;
-          distanceInput.style.backgroundColor = 'var(--gray-100)';
-          setHelper('A distância aproximada será preenchida automaticamente', 'var(--gray-500)', '400');
+          distanceInput.classList.add('calculator__input--readonly');
+          setHelper('A distância aproximada será preenchida automaticamente.');
         }
       };
 
@@ -258,16 +254,15 @@ const CONFIG = {
         if (manualCheckbox.checked) {
           // Quando marcado: permite edição manual
           distanceInput.readOnly = false;
-          distanceInput.style.backgroundColor = 'var(--white)';
+          distanceInput.classList.remove('calculator__input--readonly');
           distanceInput.value = '';
-          setHelper('Insira a distância em quilômetros', 'var(--info)', '600');
+          setHelper('Insira a distância em quilômetros (0,1 a 20.000 km).', 'info');
         } else {
           // Quando desmarcado: tenta preencher automaticamente novamente
           tryAutoFillDistance();
         }
       });
     } catch (error) {
-      console.error('Erro ao configurar preenchimento automático de distância:', error);
     }
   }
 };

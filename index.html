@@ -3,66 +3,82 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Calculadora de emissões de CO2 para diferentes modos de transporte">
-    <title>Calculadora de emissões de CO2</title>
+    <meta name="description" content="Calculadora educacional de emissões de CO₂e de transporte, com fatores citados (DEFRA/DESNZ 2025) e limites declarados.">
+    <meta name="theme-color" content="#047857">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Calculadora de emissões de CO₂">
+    <meta property="og:description" content="Estime as emissões de CO₂e do seu deslocamento com fatores citados, base de comparação declarada e limites explícitos.">
+    <title>Calculadora de emissões de CO₂</title>
+    <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+    <a class="skip-link" href="#calculator-form">Ir para a calculadora</a>
+
     <header class="header">
         <div class="header__content">
-            <h1 class="header__title">🍃 Calculadora de emissões de CO2</h1>
-            <p class="header__subtitle">Calcule as emissões de CO2 do seu deslocamento e descubra o impacto ambiental</p>
+            <h1 class="header__title"><span aria-hidden="true">🍃</span> Calculadora de emissões de CO₂</h1>
+            <p class="header__subtitle">Calcule as emissões de CO₂e do seu deslocamento e descubra o impacto ambiental — com fonte, unidade e limite declarados.</p>
         </div>
     </header>
 
     <main class="main">
-        <form id="calculator-form" class="calculator">
+        <form id="calculator-form" class="calculator" novalidate>
             <fieldset class="calculator__fieldset">
                 <div class="calculator__field">
                     <label for="origin" class="calculator__label">Origem</label>
-                    <input 
-                        type="text" 
-                        id="origin" 
+                    <input
+                        type="text"
+                        id="origin"
                         class="calculator__input"
                         placeholder="Digite sua cidade de origem"
                         list="cities-list"
+                        autocomplete="off"
+                        aria-describedby="origin-error"
                         required
                     >
+                    <p id="origin-error" class="calculator__error" hidden></p>
                 </div>
 
                 <div class="calculator__field">
                     <label for="destination" class="calculator__label">Destino</label>
-                    <input 
-                        type="text" 
-                        id="destination" 
+                    <input
+                        type="text"
+                        id="destination"
                         class="calculator__input"
                         placeholder="Digite sua cidade de destino"
                         list="cities-list"
+                        autocomplete="off"
+                        aria-describedby="destination-error"
                         required
                     >
+                    <p id="destination-error" class="calculator__error" hidden></p>
                 </div>
 
                 <datalist id="cities-list"></datalist>
 
                 <div class="calculator__field">
                     <label for="distance" class="calculator__label">Distância (km)</label>
-                    <input 
-                        type="number" 
-                        id="distance" 
+                    <input
+                        type="number"
+                        id="distance"
                         class="calculator__input"
                         placeholder="Distância em quilômetros"
                         step="0.1"
                         min="0.1"
                         max="20000"
+                        inputmode="decimal"
+                        aria-describedby="distance-helper distance-error"
                         readonly
                     >
-                    <small class="calculator__helper">A distância aproximada será preenchida automaticamente</small>
+                    <small id="distance-helper" class="calculator__helper">A distância aproximada será preenchida automaticamente</small>
+                    <p id="distance-error" class="calculator__error" hidden></p>
                 </div>
 
                 <div class="calculator__field">
                     <label for="manual-distance" class="calculator__checkbox">
-                        <input 
-                            type="checkbox" 
+                        <input
+                            type="checkbox"
                             id="manual-distance"
                             class="calculator__checkbox-input"
                         >
@@ -70,7 +86,7 @@
                     </label>
                 </div>
 
-                                <div class="calculator__field">
+                <div class="calculator__field">
                     <label for="car-occupants" class="calculator__label">Ocupantes do carro</label>
                     <input
                         type="number"
@@ -80,75 +96,143 @@
                         min="1"
                         max="5"
                         step="1"
+                        inputmode="numeric"
+                        aria-describedby="car-occupants-helper car-occupants-error"
                     >
-                    <small class="calculator__helper">Para comparar o carro por pessoa (1 a 5)</small>
+                    <small id="car-occupants-helper" class="calculator__helper">Para comparar o carro por pessoa (1 a 5)</small>
+                    <p id="car-occupants-error" class="calculator__error" hidden></p>
                 </div>
 
-                <fieldset class="calculator__transport">
+                <fieldset class="calculator__transport" aria-describedby="transport-error">
                     <legend class="calculator__transport-legend">Modo de transporte</legend>
                     <div class="calculator__transport-grid">
                         <label class="calculator__transport-option">
-                            <input 
-                                type="radio" 
-                                name="transport" 
+                            <input
+                                type="radio"
+                                name="transport"
                                 value="bicycle"
                                 class="calculator__transport-input"
                             >
-                            <span class="calculator__transport-label">🚴 Bicicleta</span>
+                            <span class="calculator__transport-label"><span aria-hidden="true">🚴</span> Bicicleta</span>
                         </label>
 
                         <label class="calculator__transport-option">
-                            <input 
-                                type="radio" 
-                                name="transport" 
+                            <input
+                                type="radio"
+                                name="transport"
                                 value="car"
                                 class="calculator__transport-input"
                                 checked
                             >
-                            <span class="calculator__transport-label">🚗 Carro</span>
+                            <span class="calculator__transport-label"><span aria-hidden="true">🚗</span> Carro</span>
                         </label>
 
                         <label class="calculator__transport-option">
-                            <input 
-                                type="radio" 
-                                name="transport" 
+                            <input
+                                type="radio"
+                                name="transport"
                                 value="bus"
                                 class="calculator__transport-input"
                             >
-                            <span class="calculator__transport-label">🚌 Ônibus rodoviário</span>
+                            <span class="calculator__transport-label"><span aria-hidden="true">🚌</span> Ônibus rodoviário</span>
                         </label>
 
                         <label class="calculator__transport-option">
-                            <input 
-                                type="radio" 
-                                name="transport" 
+                            <input
+                                type="radio"
+                                name="transport"
                                 value="truck"
                                 class="calculator__transport-input"
                             >
-                            <span class="calculator__transport-label">🚚 Caminhão (carga)</span>
+                            <span class="calculator__transport-label"><span aria-hidden="true">🚚</span> Caminhão (carga)</span>
                         </label>
                     </div>
+                    <p id="transport-error" class="calculator__error" hidden></p>
                 </fieldset>
+
+                <p id="form-error" class="calculator__error calculator__error--form" role="alert" hidden></p>
 
                 <button type="submit" class="calculator__button">Calcular emissão</button>
             </fieldset>
         </form>
 
-        <section id="results" class="results hidden">
-            <div id="results-content" class="results__content"></div>
+        <section id="results" class="results hidden" aria-labelledby="results-title">
+            <h2 id="results-title" class="section-title" tabindex="-1">Resultado</h2>
+            <div id="results-content" class="results__content" aria-live="polite"></div>
         </section>
 
-        <section id="comparisson" class="comparisson hidden">
-            <div id="comparisson-content" class="comparisson__content"></div>
+        <section id="comparison" class="comparison hidden" aria-labelledby="comparison-title">
+            <h2 id="comparison-title" class="section-title">Comparação entre modos</h2>
+            <div id="comparison-content" class="comparison__content"></div>
         </section>
 
-        <section id="carbon-credits" class="carbon-credits hidden">
+        <section id="carbon-credits" class="carbon-credits hidden" aria-labelledby="carbon-credits-title">
+            <h2 id="carbon-credits-title" class="section-title">Créditos de carbono equivalentes</h2>
             <div id="carbon-credits-content" class="carbon-credits__content"></div>
+        </section>
+
+        <section id="como-calculamos" class="methodology" aria-labelledby="methodology-title">
+            <h2 id="methodology-title" class="section-title">Como calculamos</h2>
+            <p class="methodology__text">
+                A emissão estimada é a distância multiplicada pelo fator do modo escolhido.
+                Os fatores são do
+                <a href="https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025">UK Government GHG Conversion Factors 2025 (DESNZ/DEFRA)</a>,
+                emissões diretas (tank-to-wheel), GWP-100 AR5. São médias do Reino Unido usadas
+                como referência educacional citada — não são fatores oficiais do Brasil e o
+                resultado é uma estimativa de ordem de grandeza, não um inventário oficial.
+            </p>
+
+            <div class="methodology__table-wrap">
+                <table class="methodology__table">
+                    <caption>Fatores de emissão por modo, com unidade e base de comparação</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Modo</th>
+                            <th scope="col">Fator</th>
+                            <th scope="col">Base</th>
+                            <th scope="col">Observação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th scope="row">Bicicleta</th>
+                            <td>0 kgCO₂e/passageiro-km</td>
+                            <td>Por pessoa</td>
+                            <td>Emissão direta zero; exclui ciclo de vida, fabricação e alimentação.</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Ônibus rodoviário</th>
+                            <td>0,02776 kgCO₂e/passageiro-km</td>
+                            <td>Por pessoa</td>
+                            <td>Ônibus rodoviário (coach), na ocupação média da fonte.</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Carro</th>
+                            <td>0,16272 kgCO₂e/veículo-km</td>
+                            <td>Por veículo</td>
+                            <td>Carro médio a gasolina; dividido pelos ocupantes para comparar por pessoa.</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Caminhão (carga)</th>
+                            <td>0,89121 kgCO₂e/veículo-km</td>
+                            <td>Por veículo de carga</td>
+                            <td>Caminhão de carga (HGV médio carregado); fora do ranking de passageiros.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 class="methodology__subtitle">Limites desta estimativa</h3>
+            <ul class="methodology__list">
+                <li>As distâncias pré-cadastradas são exemplos rodoviários aproximados, sem fonte por rota; use o campo manual para a distância real do seu trajeto.</li>
+                <li>O ônibus já é calculado por passageiro; o carro só é comparável por pessoa depois de dividido pelos ocupantes declarados.</li>
+                <li>Créditos são apenas equivalência (1 crédito = 1 tCO₂e). A faixa de preço exibida é ilustrativa, observada em listagens de marketplace brasileiro consultadas em 27/12/2026, e varia por tipo de projeto. Esta calculadora não vende nem compensa créditos.</li>
+            </ul>
         </section>
     </main>
 
     <footer class="footer">
-        <p class="footer__text">Desenvolvido com ❤️ Evandro | Projeto GitHub Copilot</p>
+        <p class="footer__text">Desenvolvido por Evandro Santos</p>
     </footer>
 
     <script src="js/routes-data.js"></script>
