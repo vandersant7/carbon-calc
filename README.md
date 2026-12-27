@@ -1,199 +1,145 @@
-# 🌍 Calculadora de Emissões de CO₂
+# carbon-calc — Calculadora de Emissões de CO₂e de Transporte
 
-Uma aplicação web moderna e responsiva para calcular as emissões de dióxido de carbono (CO₂) geradas por diferentes modos de transporte, com comparações detalhadas e sugestões de compensação ambiental.
+[![CI](https://github.com/vandersant7/carbon-calc/actions/workflows/ci.yml/badge.svg)](https://github.com/vandersant7/carbon-calc/actions/workflows/ci.yml)
 
-## 🎯 Objetivo
+Calculadora **educacional** das emissões de CO₂e de uma viagem entre cidades
+brasileiras, comparando bicicleta, ônibus rodoviário, carro (com ocupantes)
+e caminhão. HTML, CSS e JavaScript vanilla, sem dependências e sem build.
 
-Conscientizar os usuários sobre o impacto ambiental de suas escolhas de transporte, permitindo que visualizem claramente as emissões de CO₂ para diferentes modos de locomoção e compreendam alternativas mais sustentáveis.
+**Demo:** https://vandersant7.github.io/carbon-calc/
 
-## ✨ Funcionalidades Principais
+> É uma estimativa para conscientização e estudo — não é um inventário
+> oficial de emissões nem uma ferramenta de compensação. A calculadora não
+> vende créditos de carbono.
 
-### 1️⃣ Cálculo de Emissões
-- **Busca automática de distância**: A aplicação identifica rotas pré-cadastradas entre cidades brasileiras e preenche automaticamente a distância
-- **Modo de transporte flexível**: Selecione entre bicicleta, carro, ônibus ou caminhão
-- **Inserção manual de distância**: Opção de informar a distância manualmente quando não encontrada na base de dados
+## Prints
 
-### 2️⃣ Comparação Interativa
-- **Visualização de todos os modos**: Veja a emissão de CO₂ para todos os modos de transporte em uma única rota
-- **Barras de progresso color-coded**: 
-  - 🟢 Verde (0-25%): Baixa emissão
-  - 🟡 Amarelo (25-75%): Emissão média
-  - 🟠 Laranja (75-100%): Alta emissão
-  - 🔴 Vermelho (>100%): Muito alta emissão
-- **Percentual vs Carro**: Compara automaticamente com o carro como baseline
+### Desktop
 
-### 3️⃣ Cálculo de Créditos de Carbono
-- **Quantidade de créditos necessários**: Calcula quantos créditos de carbono (1 crédito = 1.000 kg CO₂) seriam necessários para compensar a emissão
-- **Estimativa de preço**: Fornece range de preço em reais (R$ 50-150 por crédito) com valor médio
+![Resultado do cálculo no desktop](docs/images/desktop-resultado.png)
 
-### 4️⃣ Interface Moderna e Responsiva
-- **Design elegante**: Paleta de cores eco-friendly com degradado de fundo
-- **Totalmente responsivo**: Funciona perfeitamente em desktop, tablet e mobile
-- **Animações suaves**: Transições e efeitos visuais polidos
-- **UX intuitiva**: Formulário claro com validação de entrada
+### Mobile
 
-## 📊 Especificações Técnicas
+![Resultado do cálculo no mobile](docs/images/mobile-resultado.png)
 
-### Stack Tecnológico
-- **HTML5 Semântico**: Estrutura limpa e acessível
-- **CSS3 Moderno**: Grid, Flexbox, Custom Properties, Animações
-- **JavaScript Vanilla**: Sem dependências externas
-- **BEM Naming Convention**: Classes bem organizadas e reutilizáveis
+## Como funciona
 
-### Base de Dados de Rotas
-- **35+ rotas brasileiras pré-cadastradas**
-- Inclui rotas entre capitais e trajetos regionais
-- Cobertura das 5 regiões do Brasil
+1. Informe a cidade de origem e a de destino. Se a rota estiver na base
+   local (35 rotas de exemplo entre cidades brasileiras), a distância é
+   preenchida automaticamente; a busca ignora acentos e caixa.
+2. Se a rota não estiver na base, informe a distância manualmente.
+3. Escolha o modo de transporte e, para o carro, o número de ocupantes
+   (1 a 5, padrão 1).
+4. O resultado mostra a emissão em kg de CO₂e, a comparação entre os modos
+   por pessoa, o caminhão separado como veículo de carga e os créditos de
+   carbono equivalentes (1 crédito = 1 tCO₂e).
 
-### Fatores de Emissão de CO₂ (kg por km)
-| Modo de Transporte | Emissão CO₂ |
-|-------------------|------------|
-| 🚲 Bicicleta | 0 kg/km |
-| 🚌 Ônibus | 0,089 kg/km |
-| 🚗 Carro | 0,12 kg/km |
-| 🚚 Caminhão | 0,96 kg/km |
+Erros de preenchimento aparecem junto aos campos, o cálculo é imediato e a
+página é acessível (resultados anunciados para leitores de tela, barras de
+comparação com valor em texto, foco visível e respeito a
+`prefers-reduced-motion`).
 
-### Configurações de Créditos de Carbono
-- **1 crédito = 1.000 kg CO₂**
-- **Preço range: R$ 50 - R$ 150 por crédito**
+## Metodologia
 
-## 🏗️ Estrutura do Projeto
+Os fatores vêm do
+[UK Government GHG Conversion Factors 2025 (DESNZ/DEFRA)](https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025),
+emissões diretas (tank-to-wheel). São **médias do Reino Unido**, usadas aqui
+como referência educacional citada — não são fatores oficiais do Brasil.
+
+| Modo | Fator | Unidade/base | Observação |
+|------|-------|--------------|------------|
+| Bicicleta | 0 | kgCO₂e/passageiro-km | Emissão direta; exclui ciclo de vida, alimentação e fabricação |
+| Ônibus rodoviário | 0,02776 | kgCO₂e/passageiro-km | Fator "coach", para rotas intermunicipais |
+| Carro médio a gasolina | 0,16272 | kgCO₂e/veículo-km | Dividido pelos ocupantes para comparar por pessoa |
+| Caminhão (carga) | 0,89121 | kgCO₂e/veículo-km | Veículo de carga; fora da comparação por pessoa |
+
+A comparação por pessoa reúne bicicleta, ônibus (por passageiro) e carro
+dividido pelos ocupantes. Economia só aparece quando há economia; emissão
+maior que a do carro é dita como "X% a mais que o carro". O arredondamento
+acontece só na exibição.
+
+### Limites declarados
+
+- As distâncias das 35 rotas pré-cadastradas são **exemplos aproximados,
+  sem fonte por rota**; o campo de distância manual é a forma de usar o
+  valor real da sua viagem.
+- Os fatores são médias britânicas de 2025: o consumo, a ocupação média e
+  a matriz de combustíveis do Brasil são diferentes.
+- Créditos equivalentes são só uma equivalência (1 crédito = 1 tCO₂e). A
+  faixa de preço exibida, R$ 40 a R$ 110 por tCO₂e, é ilustrativa, baseada
+  em listagens públicas consultadas em 27/12/2026, varia por tipo de
+  projeto e envelhece — não é cotação nem preço médio.
+
+A própria página traz a seção "Como calculamos" com a mesma tabela e os
+mesmos limites.
+
+## Como rodar localmente
+
+Não há build nem dependências. Sirva a pasta com qualquer servidor estático:
+
+```bash
+npx serve .
+# ou
+python3 -m http.server 8000
+```
+
+E abra o endereço local no navegador. Abrir o `index.html` direto também
+funciona para uso básico.
+
+## Testes
+
+O núcleo de cálculo e a busca de rotas têm testes com o `node:test` nativo,
+sem dependências (requer Node.js 18 ou superior):
+
+```bash
+npm test
+```
+
+Os testes cobrem fatores e bases, carro com 1 e 4 ocupantes, caminhão como
+carga, regressões de economia negativa e de XSS, busca sem acento e
+entradas inválidas. O CI roda a mesma suíte a cada push e pull request.
+
+## Estrutura
 
 ```
 carbon-calc/
-├── index.html              # Estrutura HTML5 semântica
+├── index.html            # Página e seção "Como calculamos"
 ├── css/
-│   └── style.css           # Estilos completos com CSS Variables
+│   └── style.css         # Estilos (variáveis CSS, BEM, responsivo)
 ├── js/
-│   ├── routes-data.js      # Base de dados de rotas brasileiras
-│   ├── config.js           # Configurações globais e inicialização
-│   ├── calculator.js       # Lógica de cálculos de emissão
-│   ├── ui.js               # Renderização dinâmica de UI
-│   └── app.js              # Aplicação principal e event handling
+│   ├── routes-data.js    # Rotas de exemplo e busca sem acento
+│   ├── config.js         # Fatores citados, modos e créditos
+│   ├── calculator.js     # Cálculo puro (testável sem DOM)
+│   ├── ui.js             # Renderização com escape e acessibilidade
+│   └── app.js            # Formulário, validação inline e orquestração
 ├── images/
-│   ├── mackbook.png        # Preview em MacBook
-│   └── mobile.png          # Preview em Mobile
-└── README.md               # Este arquivo
+│   └── favicon.svg
+├── docs/images/          # Prints deste README
+├── tests/
+│   └── carbon-calc.test.js
+├── package.json          # Só o script de testes
+├── LICENSE
+└── README.md
 ```
 
-## 📱 Visualização
+## Decisões
 
-### Desktop (MacBook)
-![MacBook Preview](images/mackbook.png)
+- **Vanilla de propósito:** o projeto prova HTML/CSS/JS sem framework;
+  migrar de stack não acrescentaria ao que ele demonstra.
+- **Fatores citados em vez de números próprios:** derivar fatores do GHG
+  Protocol Brasil exigiria assumir consumo e ocupação por modo; a tabela
+  DEFRA/DESNZ 2025 já traz bases prontas e auditáveis, com o limite de ser
+  média do Reino Unido declarado.
+- **Caminhão fora do ranking de pessoas:** comparar carga com passageiro
+  na mesma régua era o erro metodológico da versão original.
+- **Sem botão de compensar:** a calculadora estima e compara; compensar
+  de verdade é outra coisa, e a interface não finge fazê-lo.
 
-### Mobile
-![Mobile Preview](images/mobile.png)
+## Licença
 
-## 🚀 Como Usar
-
-1. **Abra a aplicação** no seu navegador (index.html)
-2. **Selecione a cidade de origem** - Use o autocomplete com as cidades disponíveis
-3. **Selecione a cidade de destino** - A distância será preenchida automaticamente se a rota existir
-4. **Escolha o modo de transporte** - Selecione entre as 4 opções disponíveis
-5. **Clique em "Calcular emissão"** - Aguarde o processamento
-6. **Visualize os resultados**:
-   - Emissão em kg de CO₂
-   - Comparação com outros modos de transporte
-   - Créditos de carbono necessários
-   - Estimativa de preço para compensação
-
-## 💻 Arquivos do Projeto
-
-### `index.html`
-- Estrutura HTML5 semântica completa
-- Formulário com campos para origem, destino e distância
-- Seletor de modo de transporte em grid visual
-- Seções para exibição de resultados (inicialmente ocultas)
-
-### `css/style.css`
-- **CSS Variables** para cores eco-friendly, espaçamento e sombras
-- **Componentes**: Header, Form, Button, Cards
-- **Responsividade**: Media queries para mobile e desktop
-- **Animações**: Fade-in para seções de resultados
-- **BEM Convention**: Nomes de classes bem organizados
-
-### `js/routes-data.js`
-- Objeto `RoutesDB` com 35+ rotas brasileiras
-- Método `getAllCities()`: Retorna lista única de cidades
-- Método `findDistance()`: Busca distância em ambas as direções
-
-### `js/config.js`
-- Objeto `CONFIG` com configurações globais
-- `EMISSION_FACTORS`: Fatores de emissão por modo
-- `TRANSPORT_MODES`: Metadados (label, ícone, cor)
-- `CARBON_CREDIT`: Configurações de créditos
-- Método `populateDatalist()`: Popula autocomplete
-- Método `setupDistanceAutofill()`: Ativa preenchimento automático
-
-### `js/calculator.js`
-- Objeto `Calculator` com métodos de cálculo
-- `calculateEmission()`: Emissão para um modo
-- `calculateAllModes()`: Emissões comparativas
-- `calculateSavings()`: Economia comparada ao carro
-- `calculateCarbonCredits()`: Créditos necessários
-- `estimateCreditPrice()`: Estimativa de preço
-
-### `js/ui.js`
-- Objeto `UI` com métodos de interface
-- `formatNumber()` e `formatCurrency()`: Formatação de valores
-- `showElement()` e `hideElement()`: Controle de visibilidade
-- `scrollToElement()`: Scroll suave
-- `showLoading()` e `hideLoading()`: Estado de carregamento
-- `renderResults()`: HTML de resultados
-- `renderComparison()`: HTML de comparação
-- `renderCarbonCredits()`: HTML de créditos
-
-### `js/app.js`
-- Inicialização da aplicação no `DOMContentLoaded`
-- `handleFormSubmit()`: Manipulador do envio do formulário
-- `processCalculation()`: Lógica de processamento com simulação de delay
-- Validação completa de inputs
-- Tratamento robusto de erros
-
-## 🎨 Paleta de Cores (Eco-friendly)
-
-| Cor | Hex | Uso |
-|-----|-----|-----|
-| Verde Primário | #10b981 | Botões, destaques, sucesso |
-| Verde Secundário | #059669 | Hover, ênfase |
-| Verde Acento | #34d399 | Highlights |
-| Vermelho (Perigo) | #ef4444 | Alertas, erros |
-| Amarelo (Aviso) | #159e0b | Warnings |
-| Azul (Info) | #3b8216 | Informações |
-
-## 🔧 Requisitos do Navegador
-
-- HTML5 support
-- CSS3 Grid e Flexbox
-- JavaScript ES6+
-- Suporta todos os navegadores modernos:
-  - ✅ Chrome/Edge 60+
-  - ✅ Firefox 55+
-  - ✅ Safari 12+
-  - ✅ Mobile browsers
-
-## 📈 Futuras Melhorias
-
-- [ ] Integração com API de geocoding para mais cidades
-- [ ] Histórico de cálculos salvos localmente
-- [ ] Gráficos de emissão ao longo do tempo
-- [ ] Integração com serviços de compensação de carbono
-- [ ] Modo dark/light
-- [ ] Múltiplos idiomas
-- [ ] Exportação de relatórios em PDF
-
-## 👨‍💻 Desenvolvedor
-
-**Evandro Santos** | [GitHub: @vandersant7](https://github.com/vandersant7) | Projeto GitHub Copilot
+[MIT](LICENSE) — Copyright (c) 2026 Evandro Santos.
 
 ---
 
-<div align="center">
-
-### Desenvolvido com ❤️ para um planeta mais sustentável 🌍
-
-**Reduzir emissões de CO₂ começa com escolhas conscientes**
-
-[![GitHub](https://img.shields.io/badge/GitHub-vandersant7-10b981?logo=github&logoColor=white)](https://github.com/vandersant7)
-
-</div>
+Desenvolvido por **Evandro Santos** ·
+[GitHub @vandersant7](https://github.com/vandersant7)
